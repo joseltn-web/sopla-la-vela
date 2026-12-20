@@ -52,11 +52,21 @@ body:not(.jugando) #msg{min-height:0}
 </style>
 <div id="arranque"><button class="btn" id="bEmpezar" style="margin-top:4px">Empezar</button>
 <p id="error" class="error hide"></p></div>
+<section id="para" class="tarjeta">
+  <b style="font-size:19px">¿Para qué sirve?</b>
+  <p style="margin:6px 0">Es una <b>práctica de respiración para bajar el estrés y los nervios</b>. Se llama respiración lenta con soplido largo:</p>
+  <ul style="margin:4px 0 6px;padding-left:22px">
+    <li><b>Tomas aire por la nariz</b> durante 4 segundos.</li>
+    <li><b>Lo botas despacio por la boca</b> durante 4 a 6 segundos, como si soplaras una vela.</li>
+  </ul>
+  <p style="margin:6px 0 0">Botar el aire más lento de lo que lo tomas ayuda a que el cuerpo se afloje. La vela te muestra si lo estás haciendo bien. Úsala cuando te sientas tenso, antes de dormir o antes de algo que te pone nervioso.</p>
+</section>
 <section id="inicio" class="tarjeta">
   <b>Cómo se juega</b>
   <ol>
     <li>Toca <b>Empezar</b> y permite usar el micrófono.</li>
-    <li>Sostén el teléfono frente a tu boca, a un palmo de distancia.</li>
+    <li>Pon el teléfono a <b>un puño de tu boca</b> (unos 10 cm) y sopla hacia <b>la parte de abajo del teléfono</b>, donde está el micrófono.</li>
+    <li>Al principio te pediré que soples <b>fuerte una vez</b>, para conocer tu soplido.</li>
     <li>Cuando te diga <b>Inhala</b>, toma aire por la nariz.</li>
     <li>Cuando te diga <b>Sopla</b>, bota el aire <b>suave y largo</b> hacia el teléfono, como si soplaras una vela sin querer apagarla.</li>
   </ol>
@@ -114,7 +124,7 @@ const lienzo = $('lienzo'), cx = lienzo.getContext('2d');
 let actx = null, analizador = null, flujo = null, buf = null, wake = null;
 let piso = -60, uSuave = -45, uFuerte = -14;   // umbrales en dB
 let nivel = -90, nivelPrueba = null;
-if (PRUEBA) window.__vela = { nivel: v => { nivelPrueba = v; }, estado: () => ({ est, ronda, suave, resultados: resultados.slice() }) };
+if (PRUEBA) window.__vela = { nivel: v => { nivelPrueba = v; }, estado: () => ({ est, ronda, suave, resultados: resultados.slice(), piso, pico, uSuave, uFuerte }) };
 
 async function abrirMicro() {
   actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -138,12 +148,15 @@ function cerrarMicro() {
   flujo = null; actx = null; analizador = null;
   if (wake) { wake.release().catch(() => {}); wake = null; }
 }
-function fijarUmbrales(p) {
-  piso = Math.min(-25, Math.max(-75, p));
-  const rango = -3 - piso;
-  uSuave = piso + Math.max(6, rango * 0.22);
-  uFuerte = piso + rango * 0.78;
-  const pos = v => Math.max(0, Math.min(100, (v - (piso - 4)) / (-1 - (piso - 4)) * 100));
+let pico = -30;
+function fijarUmbrales(p, pk) {
+  piso = Math.min(-20, Math.max(-80, p));
+  pico = Math.max(piso + 12, pk);              // el soplido fuerte de esta persona
+  const rango = pico - piso;
+  uSuave = piso + Math.max(4, rango * 0.33);   // desde aquí la llama se mueve
+  uFuerte = Math.max(uSuave + 5, pico - 3);    // un poco por debajo de su soplido fuerte: se apaga
+  const tope = Math.max(pico + 4, uFuerte + 6);
+  const pos = v => Math.max(0, Math.min(100, (v - (piso - 4)) / (tope - (piso - 4)) * 100));
   $('z1').style.width = pos(uSuave) + '%';
   $('z2').style.width = (pos(uFuerte) - pos(uSuave)) + '%';
   $('z3').style.width = (100 - pos(uFuerte)) + '%';
@@ -152,11 +165,11 @@ function fijarUmbrales(p) {
 
 // ---------- Juego ----------
 let est = 'inicio', ronda = 0, t0 = 0, suave = 0, fuerteDesde = 0, empezoSoplo = false;
-let resultados = [], muestrasPiso = [];
+let resultados = [], muestrasPiso = [], suav = -90, maxFuerte = -90, intentosFuerte = 0, picoT = 0;
 const llama = { on: true, incl: 0, brillo: 1, encender: 1 };
 let humo = [];
 
-function ver(id) { for (const s of ['inicio', 'juego', 'final']) $(s).classList.toggle('hide', s !== id); $('arranque').classList.toggle('hide', id !== 'inicio'); document.body.classList.toggle('jugando', id === 'juego'); }
+function ver(id) { for (const s of ['inicio', 'juego', 'final']) $(s).classList.toggle('hide', s !== id); $('arranque').classList.toggle('hide', id !== 'inicio'); $('para').classList.toggle('hide', id !== 'inicio'); document.body.classList.toggle('jugando', id === 'juego'); }
 function texto(m, s) { $('msg').textContent = m; $('sub').textContent = s || ''; }
 function puntos() {
   $('rondas').innerHTML = OBJ.map((_, i) => {
@@ -174,7 +187,7 @@ async function empezar() {
     catch (e) { return fallo(e.name === 'NotAllowedError' ? 'No se dio permiso para usar el micrófono. Toca Empezar y elige "Permitir".' : 'No se pudo abrir el micrófono.'); }
   }
   try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
-  ronda = 0; resultados = []; muestrasPiso = [];
+  ronda = 0; resultados = []; muestrasPiso = []; suav = -90;
   ver('juego'); fase('calibra');
 }
 function fallo(t) { cerrarMicro(); ver('inicio'); $('error').textContent = t; $('error').classList.remove('hide'); }
@@ -182,8 +195,10 @@ function fallo(t) { cerrarMicro(); ver('inicio'); $('error').textContent = t; $(
 function fase(f) {
   est = f; t0 = performance.now(); puntos();
   if (f === 'calibra') { texto('Quédate en silencio un momento', 'Estoy escuchando cómo suena tu lugar…'); $('cuenta').textContent = ''; }
+  if (f === 'fuerte') { maxFuerte = -90; picoT = 0; texto('Ahora sopla fuerte una vez', 'A un puño de tu boca, hacia la parte de abajo del teléfono'); $('cuenta').textContent = ''; }
+  if (f === 'listo') { texto('¡Listo! Ya conozco tu soplido', 'Ahora vamos a respirar despacio'); $('cuenta').textContent = ''; }
   if (f === 'inhala') { llama.on = true; texto('Inhala por la nariz', 'Respiración ' + (ronda + 1) + ' de ' + OBJ.length); }
-  if (f === 'sopla') { suave = 0; fuerteDesde = 0; empezoSoplo = false; texto('Sopla suave y largo', 'Mueve la llama sin apagarla'); }
+  if (f === 'sopla') { suave = 0; fuerteDesde = 0; empezoSoplo = false; texto('Sopla suave y largo', 'Hacia la parte de abajo del teléfono, sin apagar la llama'); }
   if (f === 'pausa') $('cuenta').textContent = '';
 }
 
@@ -194,29 +209,43 @@ function terminarRonda(r, m, s) {
 function paso(ahora) {
   const t = (ahora - t0) / 1000;
   nivel = leerNivel();
+  suav = suav < -89 ? nivel : suav + (nivel - suav) * 0.35;
   if (est === 'calibra') {
     muestrasPiso.push(nivel);
     if (t >= 2) {
       const o = muestrasPiso.slice().sort((a, b) => a - b);
-      fijarUmbrales(o[Math.floor(o.length * 0.6)] + 3);
-      fase('inhala');
+      piso = o[Math.floor(o.length * 0.6)] + 3;
+      fijarUmbrales(piso, piso + 25);
+      intentosFuerte = 0; fase('fuerte');
     }
+  } else if (est === 'fuerte') {
+    // se guarda el punto más alto del soplido fuerte (suavizado para no contar golpes)
+    if (suav > maxFuerte) { maxFuerte = suav; picoT = t; }
+    const sopló = maxFuerte > piso + 10;
+    if (sopló && t - picoT > 0.8 && suav < maxFuerte - 6) { fijarUmbrales(piso, maxFuerte); fase('listo'); }
+    else if (t >= 5) {
+      if (sopló) { fijarUmbrales(piso, maxFuerte); fase('listo'); }
+      else if (++intentosFuerte < 2) { fase('fuerte'); $('sub').textContent = 'No te escuché. Sopla fuerte hacia la parte de abajo del teléfono'; }
+      else { fijarUmbrales(piso, piso + 22); fase('listo'); }
+    }
+  } else if (est === 'listo') {
+    if (t >= 1.6) fase('inhala');
   } else if (est === 'inhala') {
     $('cuenta').textContent = Math.max(1, Math.ceil(INHALA - t));
     if (t >= INHALA) fase('sopla');
   } else if (est === 'sopla') {
     const obj = OBJ[ronda], dt = Math.min(0.1, (ahora - (paso.ult || ahora)) / 1000);
-    if (nivel >= uFuerte) {
+    if (suav >= uFuerte) {
       if (!fuerteDesde) fuerteDesde = ahora;
       if (ahora - fuerteDesde > 200) {
         llama.on = false; soltarHumo();
         return terminarRonda('no', '¡Uy, la apagaste!', 'Sopla más suave la próxima vez');
       }
     } else fuerteDesde = 0;
-    if (nivel >= uSuave && nivel < uFuerte) { suave += dt; empezoSoplo = true; }
+    if (suav >= uSuave && suav < uFuerte) { suave += dt; empezoSoplo = true; }
     $('cuenta').textContent = Math.max(0, obj - suave).toFixed(1).replace('.', ',');
-    if (empezoSoplo) $('sub').textContent = nivel < uSuave ? 'Sigue soplando, un poquito más' : 'Así, suave… sigue';
-    else if (t > 2.5) $('sub').textContent = 'Acércate un poco y sopla hacia el teléfono';
+    if (empezoSoplo) $('sub').textContent = suav < uSuave ? 'Sigue soplando, un poquito más' : 'Así, suave… sigue';
+    else if (t > 2.5) $('sub').textContent = 'Sopla hacia la parte de abajo del teléfono, a un puño';
     if (suave >= obj) return terminarRonda('ok', '¡Muy bien!', 'Ese fue un soplido suave y largo');
     if (t >= obj + 6) {
       const r = suave >= obj * 0.5 ? 'medio' : 'no';
@@ -261,8 +290,9 @@ function dibujar(ahora) {
 
   // fuerza del soplido -> inclinación (0 sin soplo, 1 al borde de apagarse)
   let objetivo = 0;
-  if (est === 'sopla' || est === 'inhala' || est === 'calibra') objetivo = Math.max(0, Math.min(1.15, (nivel - uSuave + 10) / (uFuerte - uSuave + 4)));
-  if (est === 'inhala' || est === 'calibra') objetivo *= 0.3;
+  if (est === 'sopla' || est === 'inhala' || est === 'calibra' || est === 'fuerte' || est === 'listo') objetivo = Math.max(0, Math.min(1.15, (nivel - uSuave + 10) / (uFuerte - uSuave + 4)));
+  if (est === 'inhala' || est === 'calibra' || est === 'listo') objetivo *= 0.3;
+  if (est === 'fuerte') objetivo = Math.min(objetivo, 1);
   llama.incl += (objetivo - llama.incl) * 0.25;
   if (llama.on && llama.encender < 1) llama.encender = Math.min(1, llama.encender + 0.04);
 
