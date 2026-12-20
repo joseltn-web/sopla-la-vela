@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sopla la vela</title>
+<meta name="description" content="Un juego para respirar lento y sentir calma: sopla suave y largo para mover la llama sin apagarla.">
+<meta name="theme-color" content="#1a1230">
+<style>
+:root{--noche:#1a1230;--noche2:#2a1d48;--crema:#fff3dc;--oro:#ffb43a;--verde:#3ccf7a;--rojo:#ff5a4e;--tinta:#fff8ee}
+*{box-sizing:border-box;min-width:0}
+html{background:#0f0a1e;min-height:100%}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 30%,#3a2758 0%,var(--noche) 60%,#0f0a1e 100%) fixed;color:var(--tinta);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:520px;margin:0 auto;padding:12px 16px 28px;display:flex;flex-direction:column;min-height:100vh}
+header{text-align:center;padding-top:6px}
+h1{margin:0;font:800 38px/1.05 system-ui,sans-serif;letter-spacing:-.5px;color:var(--crema)}
+.firma{margin:4px 0 0;font-size:14px;opacity:.7}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Sopla la vela</h1>
+  <p class="firma">Lic. José L. Trinidad Núñez · Psicólogo clínico</p>
+</header>
+
+<style>
+#escena{position:relative;width:100%;height:min(48vh,380px);margin:8px 0 4px}
+#lienzo{width:100%;height:100%;display:block}
+#msg{font:800 28px/1.2 system-ui,sans-serif;text-align:center;margin:6px 0 2px;min-height:68px;color:var(--crema)}
+#sub{font-size:19px;text-align:center;margin:0 0 10px;min-height:30px;color:#e9dcff}
+#cuenta{font:800 64px/1 system-ui,sans-serif;text-align:center;color:var(--oro);min-height:64px}
+body:not(.jugando) #escena{height:min(36vh,300px)}
+body:not(.jugando) #cuenta:empty,body:not(.jugando) #sub:empty{display:none}
+body:not(.jugando) #msg{min-height:0}
+</style>
+<div id="escena"><canvas id="lienzo"></canvas></div>
+<div id="msg">Respira lento, sopla suave y siente la calma</div>
+<p id="sub"></p>
+<div id="cuenta"></div>
+
+<style>
+.tarjeta{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px 18px;margin:8px 0}
+.tarjeta ol{margin:6px 0 0;padding-left:22px}.tarjeta li{margin:6px 0}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:17px;font:800 21px system-ui,sans-serif;color:#2a1600;background:var(--oro);cursor:pointer;margin-top:12px;box-shadow:0 6px 24px rgba(255,180,58,.35)}
+.btn.sec{background:rgba(255,255,255,.14);color:var(--tinta);box-shadow:none;font-size:18px}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.nota{font-size:15px;opacity:.8}
+.error{color:#ffb1a9;font-weight:700;font-size:18px}
+</style>
+<div id="arranque"><button class="btn" id="bEmpezar" style="margin-top:4px">Empezar</button>
+<p id="error" class="error hide"></p></div>
+<section id="inicio" class="tarjeta">
+  <b>Cómo se juega</b>
+  <ol>
+    <li>Toca <b>Empezar</b> y permite usar el micrófono.</li>
+    <li>Sostén el teléfono frente a tu boca, a un palmo de distancia.</li>
+    <li>Cuando te diga <b>Inhala</b>, toma aire por la nariz.</li>
+    <li>Cuando te diga <b>Sopla</b>, bota el aire <b>suave y largo</b> hacia el teléfono, como si soplaras una vela sin querer apagarla.</li>
+  </ol>
+  <p class="nota">Son 6 respiraciones, un poco más de un minuto. Si soplas fuerte, la vela se apaga. Nada se graba ni se envía: el sonido solo se usa dentro de tu teléfono para mover la llama.</p>
+</section>
+
+<style>
+#juego .rondas{display:flex;justify-content:center;gap:10px;margin:4px 0 12px}
+.punto{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.25)}
+.punto.ok{background:var(--verde);border-color:var(--verde)}
+.punto.medio{background:var(--oro);border-color:var(--oro)}
+.punto.no{background:var(--rojo);border-color:var(--rojo)}
+.punto.ahora{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+.medidor{position:relative;height:22px;border-radius:12px;overflow:hidden;display:flex}
+.medidor span{display:block;height:100%}
+.z1{background:rgba(255,255,255,.18)}.z2{background:rgba(60,207,122,.55)}.z3{background:rgba(255,90,78,.6)}
+#aguja{position:absolute;top:-3px;bottom:-3px;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 8px #fff;left:0;transition:left .08s linear}
+.etq{display:flex;justify-content:space-between;font-size:14px;opacity:.85;margin-top:4px}
+</style>
+<section id="juego" class="hide">
+  <div class="rondas" id="rondas"></div>
+  <div class="medidor" aria-hidden="true"><span class="z1" id="z1"></span><span class="z2" id="z2"></span><span class="z3" id="z3"></span><i id="aguja"></i></div>
+  <div class="etq"><span>Muy suave</span><span>Suave: así</span><span>Muy fuerte</span></div>
+  <button class="btn sec" id="bParar">Terminar</button>
+</section>
+
+<style>
+#final .grande{font:800 56px/1 system-ui,sans-serif;color:var(--oro);text-align:center;margin:4px 0}
+#final .centro{text-align:center}
+#final h2{font-size:22px;margin:4px 0 6px}
+</style>
+<section id="final" class="tarjeta hide">
+  <p class="centro" style="margin:0">Soplidos suaves y largos</p>
+  <div class="grande" id="fLogros">0 de 6</div>
+  <p class="centro" id="fFrase" style="font-size:20px;font-weight:700"></p>
+  <p class="centro nota" id="fMejor"></p>
+  <button class="btn" id="bOtra">Jugar otra vez</button>
+  <h2 style="margin-top:20px">¿Por qué calma?</h2>
+  <p>Cuando botas el aire lento y largo, más largo de lo que lo tomaste, tu cuerpo activa su freno natural: el que le dice al corazón y a los músculos que pueden aflojar. Por eso, después de unas cuantas respiraciones así, mucha gente se siente más tranquila.</p>
+  <p>La vela es solo una ayuda para que lo hagas bien: el secreto es <b>soplar suave y por más tiempo</b>. Con práctica, lo puedes hacer en cualquier lugar, sin el teléfono, cuando sientas nervios o tensión.</p>
+</section>
+
+<p class="nota" style="text-align:center;margin-top:auto;padding-top:16px">Ejercicio de respiración para el bienestar. Si te sientes en crisis o necesitas ayuda urgente, llama al número de emergencias de tu país.</p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const PRUEBA = /[?&]prueba\b/.test(location.search);
+const OBJ = [4, 4, 5, 5, 6, 6];          // segundos de soplido suave por ronda
+const INHALA = 4;                          // segundos para tomar aire
+const lienzo = $('lienzo'), cx = lienzo.getContext('2d');
+
+// ---------- Micrófono ----------
+let actx = null, analizador = null, flujo = null, buf = null, wake = null;
+let piso = -60, uSuave = -45, uFuerte = -14;   // umbrales en dB
+let nivel = -90, nivelPrueba = null;
+if (PRUEBA) window.__vela = { nivel: v => { nivelPrueba = v; }, estado: () => ({ est, ronda, suave, resultados: resultados.slice() }) };
+
+async function abrirMicro() {
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') await actx.resume();
+  flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const src = actx.createMediaStreamSource(flujo);
+  analizador = actx.createAnalyser(); analizador.fftSize = 1024;
+  src.connect(analizador);
+  buf = new Float32Array(analizador.fftSize);
+}
+function leerNivel() {
+  if (nivelPrueba !== null) return nivelPrueba;
+  if (!analizador) return -90;
+  analizador.getFloatTimeDomainData(buf);
+  let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+  return Math.max(-90, 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-9));
+}
+function cerrarMicro() {
+  if (flujo) flujo.getTracks().forEach(t => t.stop());
+  if (actx) actx.close().catch(() => {});
+  flujo = null; actx = null; analizador = null;
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+}
+function fijarUmbrales(p) {
+  piso = Math.min(-25, Math.max(-75, p));
+  const rango = -3 - piso;
+  uSuave = piso + Math.max(6, rango * 0.22);
+  uFuerte = piso + rango * 0.78;
+  const pos = v => Math.max(0, Math.min(100, (v - (piso - 4)) / (-1 - (piso - 4)) * 100));
+  $('z1').style.width = pos(uSuave) + '%';
+  $('z2').style.width = (pos(uFuerte) - pos(uSuave)) + '%';
+  $('z3').style.width = (100 - pos(uFuerte)) + '%';
+  window.__pos = pos;
+}
+
+// ---------- Juego ----------
+let est = 'inicio', ronda = 0, t0 = 0, suave = 0, fuerteDesde = 0, empezoSoplo = false;
+let resultados = [], muestrasPiso = [];
+const llama = { on: true, incl: 0, brillo: 1, encender: 1 };
+let humo = [];
+
+function ver(id) { for (const s of ['inicio', 'juego', 'final']) $(s).classList.toggle('hide', s !== id); $('arranque').classList.toggle('hide', id !== 'inicio'); document.body.classList.toggle('jugando', id === 'juego'); }
+function texto(m, s) { $('msg').textContent = m; $('sub').textContent = s || ''; }
+function puntos() {
+  $('rondas').innerHTML = OBJ.map((_, i) => {
+    const r = resultados[i];
+    const c = r === 'ok' ? 'ok' : r === 'medio' ? 'medio' : r === 'no' ? 'no' : '';
+    return '<span class="punto ' + c + (i === ronda && est !== 'final' ? ' ahora' : '') + '"></span>';
+  }).join('');
+}
+
+async function empezar() {
+  $('error').classList.add('hide');
+  if (!PRUEBA) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return fallo('Este navegador no permite usar el micrófono. Ábrela en Chrome o Safari.');
+    try { await abrirMicro(); }
+    catch (e) { return fallo(e.name === 'NotAllowedError' ? 'No se dio permiso para usar el micrófono. Toca Empezar y elige "Permitir".' : 'No se pudo abrir el micrófono.'); }
+  }
+  try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  ronda = 0; resultados = []; muestrasPiso = [];
+  ver('juego'); fase('calibra');
+}
+function fallo(t) { cerrarMicro(); ver('inicio'); $('error').textContent = t; $('error').classList.remove('hide'); }
+
+function fase(f) {
+  est = f; t0 = performance.now(); puntos();
+  if (f === 'calibra') { texto('Quédate en silencio un momento', 'Estoy escuchando cómo suena tu lugar…'); $('cuenta').textContent = ''; }
+  if (f === 'inhala') { llama.on = true; texto('Inhala por la nariz', 'Respiración ' + (ronda + 1) + ' de ' + OBJ.length); }
+  if (f === 'sopla') { suave = 0; fuerteDesde = 0; empezoSoplo = false; texto('Sopla suave y largo', 'Mueve la llama sin apagarla'); }
+  if (f === 'pausa') $('cuenta').textContent = '';
+}
+
+function terminarRonda(r, m, s) {
+  resultados[ronda] = r; texto(m, s); fase('pausa');
+}
+
+function paso(ahora) {
+  const t = (ahora - t0) / 1000;
+  nivel = leerNivel();
+  if (est === 'calibra') {
+    muestrasPiso.push(nivel);
+    if (t >= 2) {
+      const o = muestrasPiso.slice().sort((a, b) => a - b);
+      fijarUmbrales(o[Math.floor(o.length * 0.6)] + 3);
+      fase('inhala');
+    }
+  } else if (est === 'inhala') {
+    $('cuenta').textContent = Math.max(1, Math.ceil(INHALA - t));
+    if (t >= INHALA) fase('sopla');
+  } else if (est === 'sopla') {
+    const obj = OBJ[ronda], dt = Math.min(0.1, (ahora - (paso.ult || ahora)) / 1000);
+    if (nivel >= uFuerte) {
+      if (!fuerteDesde) fuerteDesde = ahora;
+      if (ahora - fuerteDesde > 200) {
+        llama.on = false; soltarHumo();
+        return terminarRonda('no', '¡Uy, la apagaste!', 'Sopla más suave la próxima vez');
+      }
+    } else fuerteDesde = 0;
+    if (nivel >= uSuave && nivel < uFuerte) { suave += dt; empezoSoplo = true; }
+    $('cuenta').textContent = Math.max(0, obj - suave).toFixed(1).replace('.', ',');
+    if (empezoSoplo) $('sub').textContent = nivel < uSuave ? 'Sigue soplando, un poquito más' : 'Así, suave… sigue';
+    else if (t > 2.5) $('sub').textContent = 'Acércate un poco y sopla hacia el teléfono';
+    if (suave >= obj) return terminarRonda('ok', '¡Muy bien!', 'Ese fue un soplido suave y largo');
+    if (t >= obj + 6) {
+      const r = suave >= obj * 0.5 ? 'medio' : 'no';
+      return terminarRonda(r, r === 'medio' ? 'Casi lo logras' : 'Se acabó el tiempo', 'Bota el aire despacio, sin parar');
+    }
+  } else if (est === 'pausa') {
+    if (t >= 1.8) {
+      ronda++;
+      if (ronda >= OBJ.length) return final();
+      if (!llama.on) { llama.on = true; llama.encender = 0; }
+      fase('inhala');
+    }
+  }
+  paso.ult = ahora;
+}
+
+function final() {
+  est = 'final'; cerrarMicro(); puntos();
+  const ok = resultados.filter(r => r === 'ok').length;
+  llama.on = true; llama.encender = 0;
+  texto(ok >= 5 ? '¡Excelente!' : ok >= 3 ? '¡Muy bien!' : '¡Buen comienzo!', '');
+  $('cuenta').textContent = '';
+  $('fLogros').textContent = ok + ' de ' + OBJ.length;
+  $('fFrase').textContent = ok >= 5 ? 'Respiraste lento y con control. Fíjate cómo se siente tu cuerpo ahora.' : ok >= 3 ? 'Vas bien. Con un poco de práctica, el soplido largo te saldrá solo.' : 'Lo importante es soplar suave y sin parar. Inténtalo otra vez, sin prisa.';
+  let mejor = 0;
+  try { mejor = +localStorage.getItem('vela-mejor') || 0; if (ok > mejor) localStorage.setItem('vela-mejor', ok); } catch (e) {}
+  $('fMejor').textContent = ok > mejor ? (mejor ? 'Nueva mejor marca en este teléfono. Antes: ' + mejor + ' de 6.' : '') : 'Tu mejor marca en este teléfono: ' + mejor + ' de 6.';
+  ver('final');
+}
+
+// ---------- Dibujo de la vela ----------
+function soltarHumo() { for (let i = 0; i < 18; i++) humo.push({ x: (Math.random() - .5) * 6, y: 0, vx: (Math.random() - .5) * 12, vy: -(30 + Math.random() * 40), r: 4 + Math.random() * 6, a: .6 }); }
+
+function dibujar(ahora) {
+  const w = lienzo.clientWidth, h = lienzo.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (lienzo.width !== Math.round(w * dpr) || lienzo.height !== Math.round(h * dpr)) { lienzo.width = Math.round(w * dpr); lienzo.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  const s = Math.min(w / 300, h / 380);       // escala
+  const bx = w / 2, base = h - 20 * s;          // centro y piso de la vela
+  const vh = 150 * s, vw = 70 * s;              // tamaño de la vela
+  const top = base - vh, mx = bx, my = top - 6 * s;
+
+  // fuerza del soplido -> inclinación (0 sin soplo, 1 al borde de apagarse)
+  let objetivo = 0;
+  if (est === 'sopla' || est === 'inhala' || est === 'calibra') objetivo = Math.max(0, Math.min(1.15, (nivel - uSuave + 10) / (uFuerte - uSuave + 4)));
+  if (est === 'inhala' || est === 'calibra') objetivo *= 0.3;
+  llama.incl += (objetivo - llama.incl) * 0.25;
+  if (llama.on && llama.encender < 1) llama.encender = Math.min(1, llama.encender + 0.04);
+
+  // resplandor
+  if (llama.on) {
+    const g = cx.createRadialGradient(mx, my - 40 * s, 5, mx, my - 40 * s, 170 * s);
+    g.addColorStop(0, 'rgba(255,190,90,' + (0.45 * llama.encender) + ')'); g.addColorStop(1, 'rgba(255,190,90,0)');
+    cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+  }
+  // plato
+  cx.fillStyle = '#4a3a66'; cx.beginPath(); cx.ellipse(bx, base + 4 * s, 78 * s, 13 * s, 0, 0, Math.PI * 2); cx.fill();
+  cx.fillStyle = '#5e4b80'; cx.beginPath(); cx.ellipse(bx, base, 70 * s, 10 * s, 0, 0, Math.PI * 2); cx.fill();
+  // cuerpo de la vela
+  const gc = cx.createLinearGradient(bx - vw / 2, 0, bx + vw / 2, 0);
+  gc.addColorStop(0, '#e9d6b8'); gc.addColorStop(.45, '#fff5e4'); gc.addColorStop(1, '#d6bf9c');
+  cx.fillStyle = gc;
+  cx.beginPath(); cx.moveTo(bx - vw / 2, base); cx.lineTo(bx - vw / 2, top + 8 * s);
+  cx.quadraticCurveTo(bx - vw / 2, top, bx - vw / 2 + 10 * s, top);
+  cx.lineTo(bx + vw / 2 - 10 * s, top); cx.quadraticCurveTo(bx + vw / 2, top, bx + vw / 2, top + 8 * s);
+  cx.lineTo(bx + vw / 2, base); cx.closePath(); cx.fill();
+  // cera derretida
+  cx.fillStyle = '#fffaf0';
+  cx.beginPath(); cx.ellipse(bx, top + 4 * s, vw / 2 - 4 * s, 6 * s, 0, 0, Math.PI * 2); cx.fill();
+  cx.beginPath(); cx.moveTo(bx + 8 * s, top + 4 * s); cx.quadraticCurveTo(bx + 14 * s, top + 30 * s, bx + 11 * s, top + 34 * s); cx.quadraticCurveTo(bx + 6 * s, top + 30 * s, bx + 3 * s, top + 6 * s); cx.fill();
+  // mecha
+  cx.strokeStyle = '#3a2a1a'; cx.lineWidth = 3 * s; cx.lineCap = 'round';
+  cx.beginPath(); cx.moveTo(mx, top + 2 * s); cx.lineTo(mx + llama.incl * 3 * s, my); cx.stroke();
+
+  // llama
+  if (llama.on) {
+    const f = Math.sin(ahora / 90) * .5 + Math.sin(ahora / 37) * .3;      // titileo
+    const k = llama.encender;
+    const alto = (70 + f * 4 - llama.incl * 22) * s * k, ancho = (20 - llama.incl * 4) * s * k;
+    const dx = (llama.incl * 62 + f * 2.5 * (0.4 + llama.incl)) * s * k;     // la punta se va hacia atrás
+    const pintar = (esc, c0, c1) => {
+      const al = alto * esc, an = ancho * esc, px = mx + dx * esc, py = my - al;
+      const gr = cx.createLinearGradient(mx, my, px, py);
+      gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+      cx.fillStyle = gr; cx.beginPath();
+      cx.moveTo(mx, my + 2 * s);
+      cx.bezierCurveTo(mx - an * 1.3, my - al * .15, mx - an * .9 + dx * esc * .5, my - al * .7, px, py);
+      cx.bezierCurveTo(mx + an * .9 + dx * esc * .5, my - al * .7, mx + an * 1.3, my - al * .15, mx, my + 2 * s);
+      cx.fill();
+    };
+    cx.globalCompositeOperation = 'lighter';
+    pintar(1, 'rgba(255,120,30,.9)', 'rgba(255,170,40,.15)');
+    pintar(.72, 'rgba(255,190,70,.95)', 'rgba(255,220,120,.35)');
+    pintar(.42, 'rgba(255,255,235,1)', 'rgba(255,250,210,.6)');
+    cx.globalCompositeOperation = 'source-over';
+    cx.fillStyle = 'rgba(80,120,255,.55)';
+    cx.beginPath(); cx.ellipse(mx, my - 2 * s, 5 * s * k, 7 * s * k, 0, 0, Math.PI * 2); cx.fill();
+  }
+  // humo
+  const dt = 1 / 60;
+  humo = humo.filter(p => (p.a -= .006) > 0);
+  for (const p of humo) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.r += .15;
+    cx.fillStyle = 'rgba(200,200,215,' + p.a + ')';
+    cx.beginPath(); cx.arc(mx + p.x * s, my + p.y * s, p.r * s, 0, Math.PI * 2); cx.fill();
+  }
+  // aguja del medidor
+  if (window.__pos && est !== 'final') $('aguja').style.left = window.__pos(nivel) + '%';
+}
+
+function bucle(ahora) {
+  if (est !== 'inicio' && est !== 'final') paso(ahora);
+  dibujar(ahora);
+  requestAnimationFrame(bucle);
+}
+requestAnimationFrame(bucle);
+
+$('bEmpezar').onclick = empezar;
+$('bOtra').onclick = () => { ver('inicio'); texto('Respira lento, sopla suave y siente la calma'); empezar(); };
+$('bParar').onclick = () => { cerrarMicro(); est = 'inicio'; ver('inicio'); texto('Respira lento, sopla suave y siente la calma'); $('cuenta').textContent = ''; llama.on = true; llama.incl = 0; };
+document.addEventListener('visibilitychange', () => { if (document.hidden && est !== 'inicio' && est !== 'final') $('bParar').onclick(); });
+}
+</script>
+</body>
+</html>
